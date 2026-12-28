@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Check out development source
+      - name: Check out formal source
         uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -29,32 +29,85 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Select published development source (ZIP or source checkout)
+      - name: Verify and select formal v1.0.0 source (ZIP or full checkout)
         run: |
           python - <<'PY'
-          import os, stat, zipfile
+          import hashlib, json, os, re, stat, zipfile
           from pathlib import Path, PurePosixPath
+
           root = Path(os.environ["GITHUB_WORKSPACE"])
-          archive = root / "VariantPressStudio-v0.1.0-dev.zip"
+          archive = root / "VariantPressStudio-v1.0.0.zip"
+          checksum = root / "VariantPressStudio-v1.0.0.zip.sha256"
+          max_bytes = 50 * 1024 * 1024
+
+          def digest(path):
+              assert path.is_file() and path.stat().st_size <= max_bytes, path.name
+              return hashlib.sha256(path.read_bytes()).hexdigest()
+
+          def relative_path(raw):
+              p = PurePosixPath(raw)
+              assert raw and str(p) == raw and not p.is_absolute()
+              assert "." not in p.parts and ".." not in p.parts and chr(92) not in raw
+              return p
+
+          def verify_manifest(work, exact_names=None):
+              manifest = work / "RELEASE-MANIFEST.sha256"
+              assert manifest.is_file() and not manifest.is_symlink() and manifest.stat().st_size <= 200_000
+              found = set()
+              for line in manifest.read_text(encoding="ascii").splitlines():
+                  expected, sep, raw = line.partition("  ")
+                  assert sep and re.fullmatch("[a-f0-9]{64}", expected)
+                  relative = relative_path(raw)
+                  assert raw != manifest.name and raw not in found
+                  entry = work / relative
+                  assert entry.is_file() and not entry.is_symlink()
+                  assert entry.resolve().is_relative_to(work.resolve())
+                  assert all(not (work / PurePosixPath(*relative.parts[:i])).is_symlink() for i in range(1, len(relative.parts)+1))
+                  assert digest(entry) == expected, "Manifest mismatch: " + raw
+                  found.add(raw)
+              assert 1 <= len(found) <= 1000
+              required = {"index.html", "styles.css", "package.json", "src/app.js",
+                          "tests/browser_e2e.py", "tests/layout_diagnostic_test.py",
+                          "tools/check_http.py", "LICENSE", ".github/workflows/browser-ci.yml"}
+              assert required <= found
+              if exact_names is not None:
+                  assert found == exact_names - {manifest.name}, "Manifest/archive membership mismatch"
+              print("Verified", len(found), "manifest members")
+
           if archive.is_file():
+              # Exact formal archive wins, even when an older development ZIP exists.
+              assert checksum.is_file() and checksum.stat().st_size <= 256
+              expected, sep, filename = checksum.read_text(encoding="ascii").strip().partition("  ")
+              assert sep and filename == archive.name and re.fullmatch("[a-f0-9]{64}", expected)
+              actual = digest(archive)
+              assert actual == expected, "Formal ZIP checksum mismatch"
+              print("Selected formal archive SHA-256:", actual)
               destination = Path(os.environ["RUNNER_TEMP"]) / "variantpress-source"
               destination.mkdir()
               with zipfile.ZipFile(archive) as z:
                   entries = z.infolist()
                   assert 1 <= len(entries) <= 1000
-                  assert sum(e.file_size for e in entries) <= 50 * 1024 * 1024
+                  assert sum(e.file_size for e in entries) <= max_bytes
                   assert len({e.filename for e in entries}) == len(entries)
+                  names = set()
                   for e in entries:
-                      n = PurePosixPath(e.filename)
-                      assert not n.is_absolute() and len(n.parts) >= 2 and n.parts[0] == "VariantPressStudio"
-                      assert ".." not in n.parts and chr(92) not in e.filename and not e.is_dir()
-                      assert not stat.S_ISLNK(e.external_attr >> 16)
+                      n = relative_path(e.filename)
+                      assert len(n.parts) >= 2 and n.parts[0] == "VariantPressStudio"
+                      assert not e.is_dir() and stat.S_ISREG(e.external_attr >> 16)
+                      names.add(str(PurePosixPath(*n.parts[1:])))
                   assert z.testzip() is None
                   z.extractall(destination)
               work = destination / "VariantPressStudio"
+              verify_manifest(work, names)
+              assert (root / ".github/workflows/browser-ci.yml").read_bytes() == (work / ".github/workflows/browser-ci.yml").read_bytes(), "Root workflow differs from formal archive"
           else:
+              # A complete formal source checkout is supported; never test an old dev ZIP
+              # as if it were the formal distribution.
               work = root
-          assert (work / "src" / "app.js").is_file() and (work / "tests" / "browser_e2e.py").is_file()
+              assert (work / "RELEASE-MANIFEST.sha256").is_file(), "Formal archive or full formal source absent"
+              verify_manifest(work)
+              print("Selected full formal source checkout")
+          assert json.loads((work / "package.json").read_text())["version"] == "1.0.0"
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
               f.write("VARIANTPRESS_WORKDIR=" + str(work) + chr(10))
           PY
@@ -82,4 +135,5 @@ jobs:
         run: |
           cd "$VARIANTPRESS_WORKDIR"
           python tools/check_http.py
+          python tests/layout_diagnostic_test.py
           python tests/browser_e2e.py --out "$RUNNER_TEMP/variantpress-browser-e2e"
