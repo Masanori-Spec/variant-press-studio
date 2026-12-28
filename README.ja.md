@@ -40,7 +40,7 @@ Penpotのcomponent variants/asset export、ScribusGeneratorのデータ差込生
 - 正常自作SVG12作品を既存Inkscape1.4で独立PNG描画。28member ZIPの全hash/CRC・独立PythonによるSVG再生成・PNG実decode14枚（出力12＋素材2）を照合。
 - 初期候補ではInkscapeのnested SVG overflowによる画像はみ出しを目視発見。render policy v2でouter clipを明示し、新規正常12作品の枠外432点背景RGB差0、枠内108点非背景、文字48枠・54行の可視inkと最小5px余白を実確認。12作品コンタクトシートを目視。旧不一致を隠していません。
 - 日本語/英語の7画面構築、空/デモ/ドラフト/復旧/審査状態の不活性DOM検査、重複ID修正・代表配色コントラスト確認。実際のDOM・表示・アクセシビリティを確認したものではありません。
-- **未達：実Chromium UI、実Canvas PNG、実IndexedDB保存/競合、実キーボード/モバイル/画面性能。** クラウド既存Chromium本体が欠落、許可済み公式取得はHTTP403。公開標準runnerの初回CIでは公式Chromium151導入・core40・HTTP18件が合格しましたが、受入脚本最初の評価待機がCSP EvalErrorで停止、実UI受入は未達。CSPを変更せずlocator/ARIA属性、読取専用CDP幅計測、外部module性能ページに修正済み。再実行待ちであり合格とはしません。
+- **実Chromiumは途中合格、全体ゲート未達。** 3回目の公開標準runner CI 52271514995（公式Chromium151）で起動・CSV修復・JPEG取込・審査・数値/キー/drag/undo/redo・本番Canvas PNG/SVGの12版出力と独立照合・別コンテキスト復元・IndexedDB競合救済の8項目を通過、page error/外部request 0。ただし英語概要画面が幅390pxに対し内容525pxとなり停止。文書全体をclipせず縮小・折返し・局所scrollを修正し、日英全画面の幅/keyboard/実性能を再実行待ち。正式版合格とはしません。
 
 ### 再現手順
 
@@ -61,13 +61,13 @@ python3 tools/verify_release.py examples/independent-interop-release.zip --decod
 VARIANTPRESS_CHROMIUM=/path/to/installed/chromium python3 tests/browser_e2e.py --out ../new-browser-e2e
 ~~~
 
-準備済みの[公開repo標準無料runner CI workflow](.github/workflows/browser-ci.yml)は公開された同名ソースZIPがあれば安全に再展開して検証（なければ全source checkoutを使用）し、main push / manual dispatchでこのゲートを実行します。[初回CI](https://github.com/Masanori-Spec/variant-press-studio/actions/runs/52268724136)は実Chromium到達後、最初の評価待機がCSPで停止しました。修正後再実行待ちです。[CIゲート詳細](docs/CI-BROWSER-GATE.md)。
+準備済みの[公開repo標準無料runner CI workflow](.github/workflows/browser-ci.yml)は公開された同名ソースZIPがあれば安全に再展開して検証（なければ全source checkoutを使用）し、main push / manual dispatchでこのゲートを実行します。[初回CI](https://github.com/Masanori-Spec/variant-press-studio/actions/runs/52268724136)はCSP待機、[2回目](https://github.com/Masanori-Spec/variant-press-studio/actions/runs/52270303968)はJPEGの重複locator、[3回目](https://github.com/Masanori-Spec/variant-press-studio/actions/runs/52271514995)は実8項目通過後のモバイル幅問題で停止。レスポンシブ修正後の再実行待ちです。[CIゲート詳細](docs/CI-BROWSER-GATE.md)。
 
-実画面脚本は、CSV修復・通常JPEG取込と非対応SVG拒否・全12版審査・3版だけ再審査・横サイズ4版だけ再審査・数値/keyboard/drag/undo/redo編集・Canvas PNG/SVGと独立実検証・別コンテキスト復元・2タブ保存競合/コピー救済・日英各7画面のモバイル幅/アクセシブル名/keyboard・1,200版実ブラウザ性能・画面取得を行う設計です。eval待機は除去、同一CSPの外部moduleによる性能試験に変更し、app本体・CSPは不変です。未達を合格扱いせず失敗時停止。新規出力directoryを指定。
+実画面脚本は、CSV修復・通常JPEG取込と非対応SVG拒否・全12版審査・3版だけ再審査・横サイズ4版だけ再審査・数値/keyboard/drag/undo/redo編集・Canvas PNG/SVGと独立実検証・別コンテキスト復元・2タブ保存競合/コピー救済・日英各7画面の320/390/768 CSS pxの幅（root clipなし）、390pxのアクセシブル名/keyboardと名前付き局所横scroll監査表・1,200版実ブラウザ性能・画面取得を行う設計です。修正後の幅ゲートは未達。CSPと描画/モデル/保存ロジックは不変、CSSと監査scroll領域の意味を修正しました。未達を合格扱いせず失敗時停止。新規出力directoryを指定。
 
 ## 制約
 
-- 合成架空の文字と2枚の自作幾何画像のみ。外部画像/fontを同梱しません。静止通常PNG/JPEG、8MiB・辺4096・8MP以下に限定。ブラウザdecode→PNG再符号化で元metadataを保持しない設計（実decodeゲート未達）。SVG取込・APNG・任意URL・CMYK JPEG・動的素材・任意形式は対象外。汎用の危険ファイル安全化ではありません。
+- 合成架空の文字と2枚の自作幾何画像のみ。外部画像/fontを同梱しません。静止通常PNG/JPEG、8MiB・辺4096・8MP以下に限定。ブラウザdecode→PNG再符号化で元metadataを保持しない設計（3回目CIで正常JPEG取込・PNG／backup保持確認）。SVG取込・APNG・任意URL・CMYK JPEG・動的素材・任意形式は対象外。汎用の危険ファイル安全化ではありません。
 - 固定size、矩形/テキスト/画像、整数幾何、cover/contain（整数crop）、横書きLTRの日本語・Latin中心。一般的なfontの選択、単語→grapheme折返し、タブ空白化と改行時空白整理。font contextは計測sampleからのfingerprintであり完全なfont本人性ではありません。縦書き/RTL/高度shaping・リッチ文字組版・完全禁則処理なし。SVGは画像自己完結・テキストは生のため、環境/fontによって見た目が変化します。実PNGの機種間byte一致保証なし。
 - セーフエリアは作者設定であり公式プラットフォーム仕様ではありません。コントラストは単一の既知不透明背景のみ推定、警告を目視確認。全面的WCAG準拠の証明ではありません。
 - 上限：言語/サイズ/テンプレート各16、カード250、期待4,000版、レイヤー40/size、版50/テンプレート、素材100・計32MiB、明示リリース単位160版・ZIP100MiB。大きな素材の実環境メモリ/保存速度は未測定です。
