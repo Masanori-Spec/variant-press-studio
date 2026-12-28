@@ -40,7 +40,7 @@ Penpotのcomponent variants/asset export、ScribusGeneratorのデータ差込生
 - 正常自作SVG12作品を既存Inkscape1.4で独立PNG描画。28member ZIPの全hash/CRC・独立PythonによるSVG再生成・PNG実decode14枚（出力12＋素材2）を照合。
 - 初期候補ではInkscapeのnested SVG overflowによる画像はみ出しを目視発見。render policy v2でouter clipを明示し、新規正常12作品の枠外432点背景RGB差0、枠内108点非背景、文字48枠・54行の可視inkと最小5px余白を実確認。12作品コンタクトシートを目視。旧不一致を隠していません。
 - 日本語/英語の7画面構築、空/デモ/ドラフト/復旧/審査状態の不活性DOM検査、重複ID修正・代表配色コントラスト確認。実際のDOM・表示・アクセシビリティを確認したものではありません。
-- **未達：実Chromium UI、実Canvas PNG、実IndexedDB保存/競合、実キーボード/モバイル/画面性能。** クラウドの事前導入済みChromium本体が欠落し、別途許可のもと公式配布取得を試みたもののHTTP403。代替経路で回避していません。実ブラウザ受入脚本は本体不在の場合終了77（合格ではありません）。
+- **未達：実Chromium UI、実Canvas PNG、実IndexedDB保存/競合、実キーボード/モバイル/画面性能。** クラウド既存Chromium本体が欠落、許可済み公式取得はHTTP403。公開標準runnerの初回CIでは公式Chromium151導入・core40・HTTP18件が合格しましたが、受入脚本最初の評価待機がCSP EvalErrorで停止、実UI受入は未達。CSPを変更せずlocator/ARIA属性、読取専用CDP幅計測、外部module性能ページに修正済み。再実行待ちであり合格とはしません。
 
 ### 再現手順
 
@@ -61,9 +61,9 @@ python3 tools/verify_release.py examples/independent-interop-release.zip --decod
 VARIANTPRESS_CHROMIUM=/path/to/installed/chromium python3 tests/browser_e2e.py --out ../new-browser-e2e
 ~~~
 
-準備済みの[公開repo標準無料runner CI workflow](.github/workflows/browser-ci.yml)は公開された同名ソースZIPがあれば安全に再展開して検証（なければ全source checkoutを使用）し、main push / manual dispatchでこのゲートを実行します。現時点では未実行です。[CIゲート詳細](docs/CI-BROWSER-GATE.md)。
+準備済みの[公開repo標準無料runner CI workflow](.github/workflows/browser-ci.yml)は公開された同名ソースZIPがあれば安全に再展開して検証（なければ全source checkoutを使用）し、main push / manual dispatchでこのゲートを実行します。[初回CI](https://github.com/Masanori-Spec/variant-press-studio/actions/runs/52268724136)は実Chromium到達後、最初の評価待機がCSPで停止しました。修正後再実行待ちです。[CIゲート詳細](docs/CI-BROWSER-GATE.md)。
 
-実画面脚本は、CSV修復・通常JPEG取込と非対応SVG拒否・全12版審査・3版だけ再審査・横サイズ4版だけ再審査・数値/keyboard/drag/undo/redo編集・Canvas PNG/SVGと独立実検証・別コンテキスト復元・2タブ保存競合/コピー救済・モバイル幅/keyboard・1,200版実ブラウザ性能・画面取得を行う設計です。未達を合格扱いせず失敗時停止。新規出力directoryを指定。
+実画面脚本は、CSV修復・通常JPEG取込と非対応SVG拒否・全12版審査・3版だけ再審査・横サイズ4版だけ再審査・数値/keyboard/drag/undo/redo編集・Canvas PNG/SVGと独立実検証・別コンテキスト復元・2タブ保存競合/コピー救済・日英各7画面のモバイル幅/アクセシブル名/keyboard・1,200版実ブラウザ性能・画面取得を行う設計です。eval待機は除去、同一CSPの外部moduleによる性能試験に変更し、app本体・CSPは不変です。未達を合格扱いせず失敗時停止。新規出力directoryを指定。
 
 ## 制約
 
